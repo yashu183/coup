@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#14161c" />
+  <title>Coup Online</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Original character emblems (drawn for this app). Used via <use href="#art-…">. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="art-duke" viewBox="0 0 100 100">
+        <path d="M18 72 L13 34 L33 52 L50 24 L67 52 L87 34 L82 72 Z" fill="#f4d27a" stroke="#6b4c0c" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="17" y="70" width="66" height="12" rx="3" fill="#e3b341" stroke="#6b4c0c" stroke-width="3"/>
+        <circle cx="13" cy="32" r="5.5" fill="#fff4c9" stroke="#6b4c0c" stroke-width="2.5"/>
+        <circle cx="50" cy="21" r="6" fill="#fff4c9" stroke="#6b4c0c" stroke-width="2.5"/>
+        <circle cx="87" cy="32" r="5.5" fill="#fff4c9" stroke="#6b4c0c" stroke-width="2.5"/>
+        <circle cx="50" cy="58" r="6.5" fill="#c0392b" stroke="#6b4c0c" stroke-width="2"/>
+        <circle cx="32" cy="62" r="4" fill="#2f7fd1" stroke="#6b4c0c" stroke-width="2"/>
+        <circle cx="68" cy="62" r="4" fill="#2f7fd1" stroke="#6b4c0c" stroke-width="2"/>
+        <path d="M24 76h52" stroke="#fff4c9" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      </symbol>
+      <symbol id="art-assassin" viewBox="0 0 100 100">
+        <g transform="rotate(-38 50 50)">
+          <path d="M50 4 L59 20 L58 60 L42 60 L41 20 Z" fill="#e3e8f0" stroke="#4b5162" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M50 10 V57" stroke="#9aa2b1" stroke-width="2.5"/>
+          <rect x="28" y="59" width="44" height="8" rx="4" fill="#b03a48" stroke="#4a1a22" stroke-width="2"/>
+          <rect x="44.5" y="67" width="11" height="20" rx="3" fill="#5a3526" stroke="#2b1810" stroke-width="2"/>
+          <path d="M44.5 72h11M44.5 77h11M44.5 82h11" stroke="#2b1810" stroke-width="1.5"/>
+          <circle cx="50" cy="91" r="5.5" fill="#b03a48" stroke="#4a1a22" stroke-width="2"/>
+        </g>
+        <path d="M70 70 q3 6 0 9 q-3 -3 0 -9z" fill="#d0465e"/>
+        <path d="M78 80 q2.5 5 0 7.5 q-2.5 -2.5 0 -7.5z" fill="#d0465e"/>
+      </symbol>
+      <symbol id="art-captain" viewBox="0 0 100 100">
+        <g fill="none" stroke="#f2f5fa" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="50" cy="18" r="8" stroke-width="5.5"/>
+          <path d="M50 26 V84" stroke-width="7"/>
+          <path d="M32 38 H68" stroke-width="6.5"/>
+          <path d="M17 60 Q20 84 50 84 Q80 84 83 60" stroke-width="7"/>
+        </g>
+        <path d="M9 64 L17 50 L25 64 Z" fill="#f2f5fa"/>
+        <path d="M75 64 L83 50 L91 64 Z" fill="#f2f5fa"/>
+        <circle cx="50" cy="18" r="3" fill="#e3b341"/>
+      </symbol>
+      <symbol id="art-ambassador" viewBox="0 0 100 100">
+        <rect x="24" y="20" width="52" height="60" rx="3" fill="#f3ead2" stroke="#7d6a46" stroke-width="2.5"/>
+        <rect x="17" y="13" width="66" height="13" rx="6.5" fill="#e2d3a8" stroke="#7d6a46" stroke-width="2.5"/>
+        <rect x="17" y="74" width="66" height="13" rx="6.5" fill="#e2d3a8" stroke="#7d6a46" stroke-width="2.5"/>
+        <path d="M33 37h34M33 45h34M33 53h22" stroke="#a8977a" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M60 66 l-5 14 l7 -4 l3 7 l3 -14z" fill="#8f2230"/>
+        <circle cx="64" cy="63" r="9" fill="#c0392b" stroke="#7a1f24" stroke-width="2"/>
+        <circle cx="64" cy="63" r="4" fill="none" stroke="#f3b3a8" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="art-contessa" viewBox="0 0 100 100">
+        <path d="M74 40 Q88 14 72 4 Q80 22 66 37 Z" fill="#f4d27a" stroke="#8a6414" stroke-width="2"/>
+        <path d="M82 44 Q99 28 92 14 Q90 30 76 41 Z" fill="#e3b341" stroke="#8a6414" stroke-width="2"/>
+        <path d="M10 42 Q30 28 50 44 Q70 28 90 42 Q88 68 66 68 Q56 68 50 57 Q44 68 34 68 Q12 68 10 42 Z" fill="#fbe3ea" stroke="#6e1a2d" stroke-width="3" stroke-linejoin="round"/>
+        <ellipse cx="31" cy="50" rx="9.5" ry="6" fill="#6e1a2d"/>
+        <ellipse cx="69" cy="50" rx="9.5" ry="6" fill="#6e1a2d"/>
+        <circle cx="50" cy="40" r="3.5" fill="#e3b341" stroke="#8a6414" stroke-width="1.5"/>
+        <path d="M18 60 q4 3 9 3M82 60 q-4 3 -9 3" stroke="#e7a5b6" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="art-back" viewBox="0 0 100 100">
+        <path d="M50 14 L82 50 L50 86 L18 50 Z" fill="none" stroke="#e3b341" stroke-width="3" opacity=".75"/>
+        <path d="M50 28 L68 50 L50 72 L32 50 Z" fill="#e3b341" opacity=".18" stroke="#e3b341" stroke-width="2"/>
+        <circle cx="50" cy="50" r="6" fill="#e3b341" opacity=".8"/>
+      </symbol>
+      <symbol id="ico-coin" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="#e3b341" stroke="#8a6414" stroke-width="1.6"/>
+        <circle cx="12" cy="12" r="5.5" fill="none" stroke="#8a6414" stroke-width="1.4" opacity=".7"/>
+      </symbol>
+      <symbol id="ico-coins" viewBox="0 0 24 24">
+        <circle cx="9" cy="14" r="7" fill="#c99a2e" stroke="#8a6414" stroke-width="1.5"/>
+        <circle cx="15" cy="10" r="7" fill="#e3b341" stroke="#8a6414" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="ico-dagger" viewBox="0 0 100 100">
+        <g transform="rotate(45 50 50)">
+          <path d="M50 4 L59 20 L58 60 L42 60 L41 20 Z" fill="#e3e8f0" stroke="#4b5162" stroke-width="2.5"/>
+          <rect x="28" y="59" width="44" height="8" rx="4" fill="#b03a48"/>
+          <rect x="44.5" y="67" width="11" height="20" rx="3" fill="#5a3526"/>
+          <circle cx="50" cy="91" r="5.5" fill="#b03a48"/>
+        </g>
+      </symbol>
+      <symbol id="ico-shield" viewBox="0 0 24 24">
+        <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>
+      </symbol>
+      <symbol id="ico-coup" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
+          <path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div id="app">
+    <!-- Home -->
+    <section id="home" class="screen">
+      <h1 class="logo">COUP</h1>
+      <p class="tag">Bluff. Challenge. Survive.</p>
+      <div class="hero-cards" aria-hidden="true">
+        <svg class="hero duke"><use href="#art-duke"/></svg>
+        <svg class="hero assassin"><use href="#art-assassin"/></svg>
+        <svg class="hero captain"><use href="#art-captain"/></svg>
+        <svg class="hero ambassador"><use href="#art-ambassador"/></svg>
+        <svg class="hero contessa"><use href="#art-contessa"/></svg>
+      </div>
+      <label class="field">Your name
+        <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Yashu" />
+      </label>
+      <div class="field">
+        <span>Pick your avatar</span>
+        <div id="avatarPicker" class="avatar-picker" role="radiogroup" aria-label="Avatar"></div>
+      </div>
+      <button id="createBtn" class="primary">Create room</button>
+      <div id="recent" class="recent hidden">
+        <div class="or">or go back to</div>
+        <div id="recentList" class="recent-list"></div>
+      </div>
+      <div class="or">or join a friend</div>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" />
+        <button id="joinBtn">Join</button>
+      </div>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="screen hidden">
+      <div class="lobby-head">
+        <div class="code-label">Room code</div>
+        <div id="codeTiles" class="code-tiles" aria-label="Room code"></div>
+        <strong id="lobbyCode" class="hidden"></strong>
+      </div>
+      <div class="share-row">
+        <button id="copyBtn" class="ghost icon-btn">
+          <svg id="copyIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span id="copyText">Copy invite link</span>
+        </button>
+        <button id="shareBtn" class="ghost icon-only hidden" aria-label="Share invite link" title="Share">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="section-title-row">
+        <h2 class="section-title">The table</h2>
+        <span id="seatCount" class="muted small-note"></span>
+      </div>
+      <div id="seats" class="seats"></div>
+      <div id="lobbyEmotes" class="emote-bar" aria-label="Send a reaction"></div>
+
+      <div class="section-title-row">
+        <h2 class="section-title">House rules</h2>
+        <span id="settingsNote" class="muted small-note"></span>
+      </div>
+      <div id="settingsHome"><div id="settings" class="settings"></div></div>
+
+      <div id="lobbyStatus" class="lobby-status"></div>
+      <button id="startBtn" class="primary deal-btn hidden"><span>Deal the cards</span></button>
+      <button id="leaveBtn" class="ghost">Leave room</button>
+    </section>
+
+    <!-- Game -->
+    <section id="game" class="screen hidden">
+      <header class="topbar">
+          <span>Room <strong id="gameCode"></strong></span>
+          <span class="topbar-btns">
+            <button id="settingsBtn" class="ghost small icon-only-small" aria-label="Game settings" title="Game settings">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </button>
+            <button id="soundBtn" class="ghost small" aria-label="Toggle sound" title="Sound">🔊</button>
+            <button id="logBtn" class="ghost small log-btn">Log <span id="logBadge" class="badge hidden"></span></button>
+            <button id="helpBtn" class="ghost small">Rules</button>
+          </span>
+        </header>
+      <div class="game-main">
+
+        <div id="ticker" class="ticker" aria-live="polite"></div>
+
+        <div class="felt">
+        <div id="opponents" class="opponents"></div>
+
+        <div class="table-center">
+          <div id="deckPile" class="pile deck-pile" title="Court deck">
+            <div class="pile-cards" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="pile-label"><strong><span id="deckCount"></span> cards</strong><small id="copiesInfo"></small></div>
+          </div>
+          <div class="spotlight">
+            <div id="status" class="status"></div>
+            <div id="timer" class="timer hidden"><div class="timer-track"><div id="timerBar"></div></div><span id="timerText"></span></div>
+          </div>
+          <div id="treasury" class="pile treasury" title="Treasury">
+            <div class="coin-pile" aria-hidden="true"><svg><use href="#ico-coin"/></svg><svg><use href="#ico-coin"/></svg><svg><use href="#ico-coin"/></svg></div>
+            <div class="pile-label"><strong>Treasury</strong><small>Income · Aid · Tax</small></div>
+          </div>
+        </div>
+
+        <div id="me" class="me"></div>
+        </div>
+      </div>
+
+      <div id="ctrl" class="ctrl">
+        <div class="ctrl-head"><span id="ctrlTitle">Your move</span></div>
+        <div id="panel" class="panel"></div>
+      </div>
+
+      <aside id="logPanel" class="log-panel">
+        <div class="log-head">
+          <strong>Game log</strong>
+          <button id="logClose" class="ghost small log-close" aria-label="Close log">✕</button>
+        </div>
+        <ol id="log" class="log"></ol>
+      </aside>
+      <div id="logScrim" class="log-scrim"></div>
+    </section>
+  </div>
+
+  <dialog id="settingsDialog" class="settings-dialog">
+    <div class="dlg-head"><h3>Game settings</h3><span id="settingsDlgNote" class="muted small-note"></span></div>
+    <div id="settingsSlot"></div>
+    <form method="dialog"><button class="primary">Done</button></form>
+  </dialog>
+
+  <dialog id="help">
+    <h3>Cheat sheet</h3>
+    <table>
+      <tr><th><svg class="mini"><use href="#ico-coin"/></svg> Income</th><td>+1 coin. Can't be stopped.</td></tr>
+      <tr><th><svg class="mini"><use href="#ico-coins"/></svg> Foreign Aid</th><td>+2 coins. Any Duke can block.</td></tr>
+      <tr><th><svg class="mini coup-ico"><use href="#ico-coup"/></svg> Coup</th><td>Pay 7: target loses a card. Unstoppable. Mandatory at 10+ coins.</td></tr>
+      <tr><th><span class="role-dot duke"><svg><use href="#art-duke"/></svg></span> Duke</th><td>Tax: +3 coins. Blocks Foreign Aid.</td></tr>
+      <tr><th><span class="role-dot assassin"><svg><use href="#art-assassin"/></svg></span> Assassin</th><td>Pay 3: target loses a card. Contessa blocks.</td></tr>
+      <tr><th><span class="role-dot captain"><svg><use href="#art-captain"/></svg></span> Captain</th><td>Steal 2 from a player. Captain/Ambassador blocks.</td></tr>
+      <tr><th><span class="role-dot ambassador"><svg><use href="#art-ambassador"/></svg></span> Ambassador</th><td>Draw 2, keep any, return 2. Blocks stealing.</td></tr>
+      <tr><th><span class="role-dot contessa"><svg><use href="#art-contessa"/></svg></span> Contessa</th><td>Blocks assassination.</td></tr>
+    </table>
+    <p class="muted">Anyone can claim any character. If challenged and you were lying, you lose a card. If you were honest, the challenger loses one and you swap your revealed card for a new one.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+
+  <!-- Quick reactions during a game -->
+  <div id="emoteDock" class="emote-dock hidden">
+    <div id="gameEmotes" class="emote-bar popup hidden" aria-label="Send a reaction"></div>
+    <button id="emoteFab" class="emote-fab" aria-label="Send a reaction" title="React">😀</button>
+  </div>
+
+  <!-- Animation layers: center stage (card reveals) and free-flying effects -->
+  <div id="stage" class="stage hidden" aria-live="polite"></div>
+  <div id="fx" class="fx" aria-hidden="true"></div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

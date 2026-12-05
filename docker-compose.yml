@@ -1,0 +1,6 @@
+services:
+  coup:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${COUP_PORT:-7070}:3000"   # host port (override with COUP_PORT=...)
