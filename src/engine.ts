@@ -168,8 +168,16 @@ const ACTION_LABEL: Record<ActionType, string> = {
 
 // ---------- setup ----------
 
+export const MAX_PLAYERS = 10;
+/** Fewest copies per character that deal everyone 2 cards and leave at least 3 in the court deck. */
+export function minCopiesFor(players: number): number {
+  let c = MIN_COPIES;
+  while (c * ROLES.length - players * 2 < 3) c++;
+  return c;
+}
+
 export interface GameOptions {
-  copies?: number;          // copies of each character in the deck (3–5)
+  copies?: number;          // copies of each character in the deck (MIN_COPIES–MAX_COPIES)
   twoPlayerRule?: boolean;  // 2-player games: the starting player begins with 1 coin
 }
 
@@ -178,9 +186,12 @@ export function createGame(
   rng: () => number = Math.random,
   { copies = DEFAULT_COPIES, twoPlayerRule = true }: GameOptions = {},
 ): Game {
-  if (seats.length < 2 || seats.length > 6) fail('Coup needs 2–6 players');
+  if (seats.length < 2 || seats.length > MAX_PLAYERS) fail(`Coup needs 2–${MAX_PLAYERS} players`);
   if (!Number.isInteger(copies) || copies < MIN_COPIES || copies > MAX_COPIES) {
     fail(`Copies per character must be ${MIN_COPIES}–${MAX_COPIES}`);
+  }
+  if (copies < minCopiesFor(seats.length)) {
+    fail(`${seats.length} players need at least ${minCopiesFor(seats.length)} copies of each character`);
   }
   const deck: Role[] = ROLES.flatMap(r => Array<Role>(copies).fill(r));
   shuffle(deck, rng);
@@ -457,7 +468,7 @@ function checkWinner(g: Game): boolean {
   if (alive.length === 1) {
     g.phase = { kind: 'over', winner: alive[0].id };
     g.pending = undefined;
-    log(g, `🏆 ${alive[0].name} wins!`);
+    log(g, `${alive[0].name} wins!`);
     emit(g, { type: 'win', player: alive[0].id });
     return true;
   }

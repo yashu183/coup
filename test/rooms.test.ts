@@ -229,3 +229,67 @@ describe('avatars, wins and emotes', () => {
     expect(() => mgr.emote(room, member.id, 99)).toThrow('Unknown emote');
   });
 });
+
+describe('big tables', () => {
+  let mgr: RoomManager;
+  beforeEach(() => { vi.useFakeTimers(); mgr = new RoomManager(() => {}, 45_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it('seats up to 10 and grows the deck so everyone can be dealt in', () => {
+    const { room, member: host } = mgr.create('P0', { copies: 3, maxPlayers: 10 });
+    for (let i = 1; i < 10; i++) mgr.join(room.code, `P${i}`);
+    expect(() => mgr.join(room.code, 'P10')).toThrow('Room is full (10 seats)');
+    mgr.start(room, host.id);
+    const g = room.game!;
+    expect(g.players).toHaveLength(10);
+    expect(room.settings.copies).toBe(5);
+    expect(g.deck.length).toBe(25 - 20);
+    expect(g.log.some(l => l.includes('Deck grown to 5'))).toBe(true);
+  });
+
+  it('keeps the host\'s deck size when it is already big enough', () => {
+    const { room, member: host } = mgr.create('P0', { copies: 6, maxPlayers: 8 });
+    for (let i = 1; i < 7; i++) mgr.join(room.code, `P${i}`);
+    mgr.start(room, host.id);
+    expect(room.settings.copies).toBe(6);
+    expect(room.game!.log.some(l => l.includes('Deck grown'))).toBe(false);
+  });
+
+  it('only seats as many players as the table size the host picked', () => {
+    const { room, member: host } = mgr.create('P0', { maxPlayers: 3 });
+    expect(room.settings.maxPlayers).toBe(3);
+    mgr.join(room.code, 'P1'); mgr.join(room.code, 'P2');
+    expect(() => mgr.join(room.code, 'P3')).toThrow('Room is full (3 seats)');
+    expect(() => mgr.updateSettings(room, host.id, { maxPlayers: 2 })).toThrow('3 players are already seated');
+    mgr.updateSettings(room, host.id, { maxPlayers: 4 });
+    expect(mgr.join(room.code, 'P3').member.name).toBe('P3');
+    expect(() => mgr.create('X', { maxPlayers: 11 })).toThrow('Invalid value for maxPlayers');
+  });
+
+  it('defaults to a 6-seat table', () => {
+    const { room } = mgr.create('P0');
+    for (let i = 1; i < 6; i++) mgr.join(room.code, `P${i}`);
+    expect(() => mgr.join(room.code, 'P6')).toThrow('Room is full (6 seats)');
+  });
+});
+
+describe('ending a game early', () => {
+  let mgr: RoomManager;
+  beforeEach(() => { vi.useFakeTimers(); mgr = new RoomManager(() => {}, 45_000); });
+  afterEach(() => vi.useRealTimers());
+
+  it('only the host can end a running game, and it returns everyone to the lobby', () => {
+    const { room, member: host } = mgr.create('Host', { turnSec: 30 });
+    const { member: guest } = mgr.join(room.code, 'Guest');
+    expect(() => mgr.endGame(room, host.id)).toThrow('No game running');
+    mgr.start(room, host.id);
+    expect(() => mgr.endGame(room, guest.id)).toThrow('Only the host');
+    expect(mgr.endGame(room, host.id)).toBe('Host');
+    expect(room.game).toBeUndefined();
+    expect(room.deadline).toBeUndefined();
+    vi.advanceTimersByTime(120_000); // the old turn timer must not fire
+    expect(room.game).toBeUndefined();
+    mgr.start(room, host.id); // and a new game can start right away
+    expect(room.game!.players).toHaveLength(2);
+  });
+});

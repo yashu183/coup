@@ -1,8 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   Game, GameError, GameEvent, createGame, changeCopies, note, takeAction, respond, chooseLoss, chooseExchange, autoMove, viewFor,
-  ActionType, Response,
-} from './engine.js';
+  ActionType, Response, MAX_PLAYERS, minCopiesFor } from './engine.js';
 
 export interface Member {
   id: string;        // public id (seen by others)
@@ -14,7 +13,7 @@ export interface Member {
 }
 
 export const AVATAR_COUNT = 16;
-export const EMOTE_COUNT = 8;
+export const EMOTE_COUNT = 10; // 8 reactions + 2 taunts ("Called it!", "Told you!")
 const EMOTE_COOLDOWN_MS = 600;
 const cleanAvatar = (a: unknown) => {
   const n = Number(a);
@@ -28,6 +27,7 @@ export interface RoomSettings {
   responseSec: number;     // time to challenge / block / allow (0 = no limit)
   turnSec: number;         // time to pick an action on your turn (0 = no limit)
   choiceSec: number;       // time to pick a card to lose or cards to keep (0 = no limit)
+  maxPlayers: number;      // seats at the table (2 to MAX_PLAYERS); joins beyond this are refused
 }
 
 /** Allowed values for each numeric setting (the client renders these as dropdowns). */
@@ -36,10 +36,11 @@ export const SETTING_CHOICES = {
   responseSec: [0, 10, 15, 20, 30, 45, 60],
   turnSec: [0, 30, 45, 60, 90, 120],
   choiceSec: [0, 15, 30, 45, 60],
+  maxPlayers: [2, 3, 4, 5, 6, 7, 8, 9, 10],
 } as const;
 
 export const DEFAULT_SETTINGS: RoomSettings = {
-  copies: 4, twoPlayerRule: true, responseSec: 20, turnSec: 0, choiceSec: 0,
+  copies: 4, twoPlayerRule: true, responseSec: 20, turnSec: 0, choiceSec: 0, maxPlayers: 6,
 };
 
 /** Merge a (possibly untrusted) partial settings object onto `base`, rejecting bad values. */
@@ -84,8 +85,8 @@ export interface Room {
  * Timers get this much extra so animations don't eat into anyone's decision time.
  */
 const ANIM_MS: Record<GameEvent['type'], number> = {
-  start: 1600, action: 1000, block: 1200, challenge: 1200, proof: 2600, bluff: 1200, blocked: 1000,
-  lose: 2000, out: 1300, coins: 900, draw: 1100, exchanged: 900, strike: 1200, timeout: 1000, win: 0,
+  start: 1600, action: 2000, block: 2000, challenge: 1900, proof: 3500, bluff: 2000, blocked: 1500,
+  lose: 2900, out: 1700, coins: 900, draw: 1100, exchanged: 900, strike: 2300, timeout: 1000, win: 0,
 };
 const MAX_ANIM_MS = 9000;
 
@@ -103,11 +104,12 @@ function describeChanges(a: RoomSettings, b: RoomSettings): string[] {
   if (a.responseSec !== b.responseSec) out.push(`the reaction window to ${secText(b.responseSec)}`);
   if (a.turnSec !== b.turnSec) out.push(`the turn time limit to ${secText(b.turnSec)}`);
   if (a.choiceSec !== b.choiceSec) out.push(`the card choice limit to ${secText(b.choiceSec)}`);
+  if (a.maxPlayers !== b.maxPlayers) out.push(`the table size to ${b.maxPlayers} seats (from next game)`);
   return out;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const MAX_PLAYERS = 6;
+export { MAX_PLAYERS };
 
 export class RoomManager {
   rooms = new Map<string, Room>();
@@ -147,7 +149,7 @@ export class RoomManager {
       return { room, member: existing };
     }
     if (this.running(room)) throw new GameError('Game already in progress');
-    if (room.members.length >= MAX_PLAYERS) throw new GameError('Room is full (6 players max)');
+    if (room.members.length >= room.settings.maxPlayers) throw new GameError(`Room is full (${room.settings.maxPlayers} seats)`);
     const member = this.newMember(name, avatar);
     room.members.push(member);
     room.lastActivity = Date.now();
@@ -184,6 +186,7 @@ export class RoomManager {
     if (room.hostId !== memberId) throw new GameError('Only the host can change settings');
     const prev = room.settings;
     const next = applySettings(prev, patch);
+    if (next.maxPlayers < room.members.length) throw new GameError(`${room.members.length} players are already seated`);
     const g = this.running(room) ? room.game! : undefined;
     if (g && next.copies !== prev.copies) changeCopies(g, next.copies); // may throw: settings stay unchanged
     room.settings = next;
@@ -202,6 +205,17 @@ export class RoomManager {
   }
 
   /** After a game ends, the host takes everyone back to the lobby (to change settings). */
+  /** Host stops the current game early; everyone goes back to the lobby. Returns the host's name. */
+  endGame(room: Room, memberId: string): string {
+    if (room.hostId !== memberId) throw new GameError('Only the host can end the game');
+    if (!room.game) throw new GameError('No game running');
+    room.game = undefined;
+    this.clearTimer(room);
+    for (const m of room.members) if (!m.connected && !room.leaveTimers.has(m.id)) this.disconnect(room, m.id);
+    this.onChange(room);
+    return room.members.find(m => m.id === memberId)?.name ?? 'The host';
+  }
+
   toLobby(room: Room, memberId: string) {
     if (room.hostId !== memberId) throw new GameError('Only the host can do that');
     if (this.running(room)) throw new GameError('Game still running');
@@ -273,8 +287,13 @@ export class RoomManager {
       const j = Math.floor(Math.random() * (i + 1));
       [seats[i], seats[j]] = [seats[j], seats[i]];
     }
+    // Big tables need a bigger deck: grow it rather than refuse to start.
+    const need = minCopiesFor(seats.length);
+    const grown = room.settings.copies < need;
+    if (grown) room.settings = { ...room.settings, copies: need };
     const { copies, twoPlayerRule } = room.settings;
     room.game = createGame(seats.map(m => ({ id: m.id, name: m.name })), Math.random, { copies, twoPlayerRule });
+    if (grown) note(room.game, `Deck grown to ${need} of each character (${need * 5} cards) for ${seats.length} players.`);
     room.animSeq = 0;
     this.afterMove(room);
   }

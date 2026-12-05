@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   Game, Role, createGame, takeAction, respond, chooseLoss, chooseExchange, passAll, viewFor,
-  getPlayer, influence, GameError, changeCopies,
+  getPlayer, influence, GameError, changeCopies, minCopiesFor,
 } from '../src/engine';
 
 /** Seeded RNG so games are reproducible. */
@@ -380,5 +380,18 @@ describe('end-of-game stats', () => {
     respond(g, 'p1', { type: 'challenge' });
     expect(g.stats.p1.challengesLost).toBe(1);
     expect(g.stats.p0).toMatchObject({ bluffs: 0, cardsTaken: 1 });
+  });
+});
+
+describe('player limits', () => {
+  it('needs enough copies for the table size', () => {
+    const seats = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
+    expect(minCopiesFor(6)).toBe(3);
+    expect(minCopiesFor(7)).toBe(4);
+    expect(minCopiesFor(8)).toBe(4);
+    expect(minCopiesFor(10)).toBe(5);
+    expect(() => createGame(seats(7), Math.random, { copies: 3 })).toThrow('7 players need at least 4');
+    expect(createGame(seats(10), Math.random, { copies: 5 }).players).toHaveLength(10);
+    expect(() => createGame(seats(11), Math.random, { copies: 9 })).toThrow('2–10 players');
   });
 });

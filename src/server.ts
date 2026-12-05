@@ -24,12 +24,27 @@ app.get('/health', (_req, res) => res.send('ok'));
 // socket.id -> { roomCode, memberId }
 const sessions = new Map<string, { code: string; memberId: string }>();
 
+/*
+ * Socket.IO rooms. Every socket joins:
+ *   - its game room (the room code): messages that are the same for everyone, like reactions
+ *   - its seat channel ("seat:<memberId>"): lets us send to "everyone except this player"
+ * Game state is NOT a room broadcast: each player gets their own view (only their own cards).
+ */
+const seatChannel = (memberId: string) => `seat:${memberId}`;
+
 const manager = new RoomManager(broadcast, LOBBY_GRACE_MS);
 
+/** Send each socket in the room its own view of the game. */
 function broadcast(room: Room) {
-  for (const [sid, s] of sessions) {
-    if (s.code === room.code) io.to(sid).emit('state', manager.stateFor(room, s.memberId));
+  for (const sid of io.sockets.adapter.rooms.get(room.code) ?? []) {
+    const s = sessions.get(sid);
+    if (s) io.to(sid).emit('state', manager.stateFor(room, s.memberId));
   }
+}
+
+function bind(socket: Socket, code: string, memberId: string) {
+  sessions.set(socket.id, { code, memberId });
+  socket.join([code, seatChannel(memberId)]);
 }
 
 type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; error: string }) => void;
@@ -63,7 +78,7 @@ io.on('connection', socket => {
   socket.on('create', (p: { name: string; settings?: unknown; avatar?: unknown }, ack?: Ack) => guard(socket, ack, () => {
     leave(socket);
     const { room, member } = manager.create(String(p?.name ?? ''), p?.settings, p?.avatar);
-    sessions.set(socket.id, { code: room.code, memberId: member.id });
+    bind(socket, room.code, member.id);
     broadcast(room);
     return { code: room.code, token: member.token, id: member.id };
   }));
@@ -71,7 +86,7 @@ io.on('connection', socket => {
   socket.on('join', (p: { code: string; name: string; token?: string; avatar?: unknown }, ack?: Ack) => guard(socket, ack, () => {
     leave(socket);
     const { room, member } = manager.join(String(p?.code ?? ''), String(p?.name ?? ''), p?.token, p?.avatar);
-    sessions.set(socket.id, { code: room.code, memberId: member.id });
+    bind(socket, room.code, member.id);
     broadcast(room);
     return { code: room.code, token: member.token, id: member.id };
   }));
@@ -91,12 +106,18 @@ io.on('connection', socket => {
     manager.toLobby(room, memberId);
   }));
 
+  socket.on('endGame', (_p: unknown, ack?: Ack) => guard(socket, ack, () => {
+    const { room, memberId } = current(socket);
+    const host = manager.endGame(room, memberId);
+    io.to(room.code).except(seatChannel(memberId)).emit('notice', `${host} ended the game`);
+  }));
+
   // Quick reactions: relayed to the room, not stored.
   socket.on('emote', (e: unknown, ack?: Ack) => guard(socket, ack, () => {
     const { room, memberId } = current(socket);
     const n = manager.emote(room, memberId, e);
     if (n === null) return;
-    for (const [sid, s] of sessions) if (s.code === room.code) io.to(sid).emit('emote', { from: memberId, e: n });
+    io.to(room.code).emit('emote', { from: memberId, e: n });
   }));
 
   socket.on('move', (m: GameMove, ack?: Ack) => guard(socket, ack, () => {
@@ -113,10 +134,12 @@ function leave(socket: Socket, immediate = false) {
   const s = sessions.get(socket.id);
   if (!s) return;
   sessions.delete(socket.id);
+  socket.leave(s.code);
+  socket.leave(seatChannel(s.memberId));
   const room = manager.rooms.get(s.code);
   if (!room) return;
   // Only mark disconnected if no other socket is bound to the same member.
-  const stillHere = [...sessions.values()].some(x => x.code === s.code && x.memberId === s.memberId);
+  const stillHere = (io.sockets.adapter.rooms.get(seatChannel(s.memberId))?.size ?? 0) > 0;
   if (!stillHere) manager.disconnect(room, s.memberId, immediate);
   if (manager.rooms.has(room.code)) broadcast(room);
 }
