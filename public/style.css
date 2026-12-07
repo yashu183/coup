@@ -200,6 +200,10 @@ svg.mini { width: 16px; height: 16px; vertical-align: -3px; }
 .card .art { width: 40px; height: 40px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .cards .card { flex: 1 1 0; min-width: 0; }
 .card .cname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+/* Opponents' cards are narrow: shrink the role name to the card's width instead of cutting it to "AMBASSA…". */
+.opp .card.face { container-type: inline-size; }
+.opp .card .cname { letter-spacing: 0; font-size: min(11px, 15cqi); }
+.opp .card.long .cname { font-size: min(11px, 12cqi); }
 .card.back { background: repeating-linear-gradient(45deg, #262a35, #262a35 7px, #2c3140 7px, #2c3140 14px); border-color: var(--line); }
 .card.back .art { width: 34px; height: 34px; }
 .card.revealed { filter: grayscale(.85) brightness(.6); }
@@ -290,7 +294,7 @@ body.animating #panel { opacity: .55; transition: opacity .2s; }
 /* Stamped center banners */
 .banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); display: flex; align-items: center; gap: 14px;
   padding: 16px 24px; border-radius: 18px; background: rgba(20,22,28,.94); border: 2px solid var(--line);
-  box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: stamp .32s cubic-bezier(.2,1.4,.4,1) both; max-width: 92vw; text-align: left; }
+  box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: stamp .32s cubic-bezier(.2,1.4,.4,1) both; width: max-content; max-width: 92vw; text-align: left; }
 .banner.out { animation: banner-out .22s ease-in forwards; }
 .banner .b-main { font-size: 30px; font-weight: 900; letter-spacing: 1px; line-height: 1.1; }
 .banner .b-main.small { font-size: 20px; }
@@ -694,7 +698,8 @@ body.in-game #app { max-width: 1320px; }
   .opp .card .art { width: 28px; height: 28px; }
   .opp .card.back .art { width: 22px; height: 22px; }
   .opponents.many .opp .card { height: 44px; }
-  .opponents.many .opp .card .cname { font-size: 9px; letter-spacing: .3px; }
+  .opponents.many .opp .card .cname { font-size: min(9px, 15cqi); letter-spacing: 0; }
+  .opponents.many .opp .card.long .cname { font-size: min(9px, 12cqi); }
 }
 @media (min-width: 900px) {
   .opponents.many .opp .card { min-height: 0; height: 64px; }
@@ -721,6 +726,10 @@ body.in-game #app { max-width: 1320px; }
   text-transform: uppercase; border: 2px solid rgba(255,255,255,.25); box-shadow: 0 14px 34px rgba(0,0,0,.55); display: flex; flex-direction: column;
   align-items: center; justify-content: center; color: #fff; animation: sc-card .6s cubic-bezier(.2,1.3,.4,1) .08s both; }
 .sc-card svg { width: 72px; height: 72px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+/* Keep the role name inside the card: long names (Ambassador) shrink to the card's width. */
+.sc-card { container-type: inline-size; }
+.sc-card > span { max-width: 100%; padding: 0 4px; white-space: nowrap; overflow: hidden; }
+.sc-card.long > span { font-size: min(12px, 11.5cqi); letter-spacing: 0; }
 .sc-card.plain { background: radial-gradient(circle at 50% 35%, #353b4b, #1a1d24); }
 @keyframes sc-card { from { transform: perspective(600px) rotateY(90deg) scale(.8); } }
 .sc-arrow { font-size: 30px; color: var(--accent); animation: sc-nudge .7s ease-in-out infinite alternate; }
@@ -1058,6 +1067,10 @@ body.deciding .emote-dock .emote-bar.popup { display: none; }
   align-items: center; justify-content: center; gap: 3px; font-size: 9px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #fff;
   border: 2px solid rgba(255,255,255,.28); box-shadow: 0 8px 18px rgba(0,0,0,.45); }
 .sp-mini svg { width: 36px; height: 36px; }
+/* Keep the role name inside the card: long names (Ambassador) shrink to the card's width. */
+.sp-mini { width: 64px; height: 86px; container-type: inline-size; }
+.sp-mini > span { max-width: 100%; padding: 0 3px; white-space: nowrap; overflow: hidden; }
+.sp-mini.long > span { font-size: 11.5cqi; letter-spacing: 0; }
 .sp-mini.plain { background: #11161a; border-color: rgba(var(--accent-rgb),.8); border-radius: 50%; width: 58px; height: 58px; }
 .sp-mini.plain .ico { width: 34px; height: 34px; }
 .sp-title { font-size: 22px; font-weight: 400; letter-spacing: .5px; line-height: 1.1; }
@@ -1074,7 +1087,7 @@ body.deciding .emote-dock .emote-bar.popup { display: none; }
 .decide .sp-sentence { font-size: 15px; }
 @media (max-width: 480px) {
   .sp-row { gap: 8px; }
-  .decide .sp-mini { width: 60px; height: 82px; }
+  .decide .sp-mini { width: 64px; height: 86px; }
   .decide .sp-mini svg { width: 38px; height: 38px; }
   .decide .sp-title { font-size: 24px; }
 }

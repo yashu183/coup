@@ -896,7 +896,7 @@
   }
   const BLOCKERS = { foreign_aid: ['duke'], steal: ['captain', 'ambassador'], assassinate: ['contessa'] };
   const scWho = (id, name) => `<div class="sc-who">${avatarHtml(avatarOf(id), 'giant')}<span>${name}</span></div>`;
-  const scCard = role => `<div class="sc-card card face ${role}"><svg><use href="#art-${role}"/></svg><span>${ROLE[role]}</span></div>`;
+  const scCard = role => `<div class="sc-card card face ${role} ${ROLE[role].length > 8 ? 'long' : ''}"><svg><use href="#art-${role}"/></svg><span>${ROLE[role]}</span></div>`;
   let lastActionType = null;
   let lastChallenger = null; // who called the last challenge (for the taunt)
 
@@ -1291,7 +1291,7 @@
     const flip = prev !== undefined && prev !== sig && c.role ? 'flip' : '';
     seenCards.set(key, sig);
     if (!c.role) return `<div class="card back ${extra}" ${attrs}><svg class="art"><use href="#art-back"/></svg></div>`;
-    return `<div class="card face ${c.role} ${c.revealed ? 'revealed' : ''} ${flip} ${extra}" ${attrs}>
+    return `<div class="card face ${c.role} ${ROLE[c.role].length > 8 ? 'long' : ''} ${c.revealed ? 'revealed' : ''} ${flip} ${extra}" ${attrs}>
       <svg class="art"><use href="#art-${c.role}"/></svg><span class="cname">${ROLE[c.role]}</span>
       ${big && !c.revealed ? `<span class="power">${ROLE_POWER[c.role]}</span>` : ''}</div>`;
   }
@@ -1375,6 +1375,9 @@
     $('decide').classList.toggle('hidden', !open);
     document.body.classList.toggle('deciding', open);
     if (!open) { $('decide').dataset.key = ''; return; }
+    // The window covers my hand, so name my live cards here.
+    const mine = (g.players.find(p => p.id === you)?.cards || []).filter(c => c.role && !c.revealed).map(c => roleChip(c.role));
+    $('decideHand').innerHTML = !mine.length ? '' : `<span>You have</span>${mine.join('<span>and</span>')}`;
     const key = JSON.stringify([ph, g.pending]);
     if ($('decide').dataset.key === 'answered' && ph.waiting.includes(you)) { hideDecide(); return; }
     if ($('decide').dataset.key !== key) {
@@ -1612,12 +1615,13 @@
         const who = id => `<div class="sp-who">${av(id, 'big')}<span>${nm(id)}</span></div>`;
         const arrow = `<span class="sp-link">${ico('arrow-right')}</span>`;
         // The claimed card (or the action's icon when no character is claimed).
-        const mini = role => `<div class="sp-mini card face ${role}"><svg><use href="#art-${role}"/></svg><span>${ROLE[role]}</span></div>`;
+        const mini = role => `<div class="sp-mini card face ${role} ${ROLE[role].length > 8 ? 'long' : ''}"><svg><use href="#art-${role}"/></svg><span>${ROLE[role]}</span></div>`;
         const plain = `<div class="sp-mini plain">${actionIcon(a)}</div>`;
         const target = pa.target ? nm(pa.target) : '';
         const EFFECT = {
           foreign_aid: 'takes 2 coins', tax: 'takes 3 coins', exchange: 'swaps cards with the deck',
-          steal: `takes 2 coins from ${target}`, assassinate: `${target} loses a card`,
+          steal: `takes 2 coins from ${pa.target === you ? 'you' : target}`,
+          assassinate: pa.target === you ? 'you lose a card' : `${target} loses a card`,
         };
         const verb = id => (id === you ? '' : 's');
         let row, title, sentence;
@@ -1638,7 +1642,9 @@
           ? `<div class="sp-votes"><span class="sp-votes-label">Waiting on</span>${pending.map(id =>
               `<span class="vote wait" title="${esc(nameOf(id))} is deciding">${av(id, 'tiny')}<i>${ico('hourglass')}</i></span>`).join('')}</div>`
           : '';
-        const ask = blocking ? 'Challenge the block?' : ph.allowChallenge && ph.allowBlock ? 'Challenge, block or allow?'
+        // Only offer "block" to players who may block (the target, or anyone for Foreign Aid).
+        const canBlock = !blocking && ph.allowBlock && (ph.myBlockRoles || []).length > 0;
+        const ask = blocking ? 'Challenge the block?' : ph.allowChallenge && canBlock ? 'Challenge, block or allow?'
           : ph.allowChallenge ? 'Challenge or allow?' : 'Block or allow?';
         return `<div class="sp sp-respond ${blocking ? 'blocking' : ''} ${inModal ? 'in-modal' : ''}">
           <div class="sp-row">${row}</div>
