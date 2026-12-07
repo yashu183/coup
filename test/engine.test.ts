@@ -395,3 +395,34 @@ describe('player limits', () => {
     expect(() => createGame(seats(11), Math.random, { copies: 9 })).toThrow('2–10 players');
   });
 });
+
+describe('open challenges off (target-only house rule)', () => {
+  const closed = (hands: Role[][], c?: number[]) => { const g = setup(hands, c); g.openChallenges = false; return g; };
+
+  it('only the target answers an Assassinate, and only the actor can challenge its block', () => {
+    const g = closed([['assassin', 'duke'], ['contessa', 'captain'], ['duke', 'duke']], [3, 2, 2]);
+    takeAction(g, 'p0', 'assassinate', 'p1');
+    expect(g.phase).toMatchObject({ kind: 'respond', window: 'action', waiting: ['p1'] });
+    expect(() => respond(g, 'p2', { type: 'challenge' })).toThrow(GameError);
+    respond(g, 'p1', { type: 'block', role: 'contessa' });
+    expect(g.phase).toMatchObject({ kind: 'respond', window: 'block', waiting: ['p0'] });
+  });
+
+  it('only the target answers a Steal', () => {
+    const g = closed([['captain', 'duke'], ['duke', 'duke'], ['duke', 'duke']]);
+    takeAction(g, 'p0', 'steal', 'p1');
+    expect(g.phase).toMatchObject({ waiting: ['p1'] });
+  });
+
+  it('untargeted claims and Foreign Aid stay open to everyone', () => {
+    const g = closed([['duke', 'duke'], ['captain', 'captain'], ['captain', 'captain']]);
+    takeAction(g, 'p0', 'tax');
+    expect(g.phase).toMatchObject({ waiting: ['p1', 'p2'] });
+    passRest(g);
+    takeAction(g, 'p1', 'foreign_aid');
+    expect((g.phase as any).waiting.sort()).toEqual(['p0', 'p2']);
+    respond(g, 'p2', { type: 'block', role: 'duke' });
+    expect(g.phase).toMatchObject({ window: 'block' });
+    expect((g.phase as any).waiting.sort()).toEqual(['p0', 'p1']);
+  });
+});

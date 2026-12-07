@@ -76,7 +76,10 @@
       main: v => `${v} seats`, sub: v => (v === 2 ? 'head to head' : v <= 6 ? 'classic table' : 'big table') } },
     { key: 'copies', label: 'Copies of each character', hint: 'How big the court deck is', stepper: { min: 3, max: 9, unit: 'copies',
       main: v => `${v} each`, sub: v => `${v * 5} cards${v === 3 ? ' · standard' : ''}` } },
-    { key: 'twoPlayerRule', label: '2-player first-move rule', hint: 'Starting player gets 1 coin instead of 2', toggle: true },
+    { key: 'twoPlayerRule', label: '2-player first-move rule', hint: 'Starting player gets 1 coin instead of 2', toggle: true,
+      chip: v => (v ? '1st player: 1 coin' : 'everyone: 2 coins') },
+    { key: 'openChallenges', label: 'Anyone can challenge', hint: 'Off: only the target answers an Assassinate or Steal', toggle: true,
+      chip: v => (v ? 'whole table' : 'target only') },
     { key: 'responseSec', label: 'Reaction window', hint: 'Time to challenge or block, then auto-allow',
       options: secOptions([0, 10, 15, 20, 30, 45, 60]) },
     { key: 'turnSec', label: 'Turn time limit', hint: 'Takes Income if time runs out',
@@ -414,8 +417,8 @@
     wrap.append(chips);
   })();
 
-  const RULE_ICON = { maxPlayers: 'users', copies: 'layers', twoPlayerRule: 'scale', responseSec: 'zap', turnSec: 'hourglass', choiceSec: 'target' };
-  const RULE_SHORT = { maxPlayers: 'Table', copies: 'Deck', twoPlayerRule: '2-player rule', responseSec: 'Reaction', turnSec: 'Turn limit', choiceSec: 'Card choice' };
+  const RULE_ICON = { maxPlayers: 'users', copies: 'layers', twoPlayerRule: 'scale', openChallenges: 'swords', responseSec: 'zap', turnSec: 'hourglass', choiceSec: 'target' };
+  const RULE_SHORT = { maxPlayers: 'Table', copies: 'Deck', twoPlayerRule: '2-player rule', openChallenges: 'Challenges', responseSec: 'Reaction', turnSec: 'Turn limit', choiceSec: 'Card choice' };
 
   function syncSettings(settings, isHost, inGame) {
     for (const spec of SETTINGS_SPEC) {
@@ -428,7 +431,7 @@
     $('rulesChips').innerHTML = SETTINGS_SPEC.map(spec => {
       const v = settings[spec.key];
       const val = spec.stepper ? spec.stepper.main(v) : displayValue(spec, v);
-      const sub = spec.stepper ? (spec.key === 'copies' ? `${v * 5} cards` : spec.stepper.sub(v)) : spec.toggle ? (v ? '1st player: 1 coin' : 'everyone: 2 coins') : (v ? 'then auto' : 'take your time');
+      const sub = spec.stepper ? (spec.key === 'copies' ? `${v * 5} cards` : spec.stepper.sub(v)) : spec.toggle ? spec.chip(v) : (v ? 'then auto' : 'take your time');
       return `<div class="rule-chip ${spec.toggle && !v ? 'off' : ''}" title="${esc(spec.hint)}">
         <span class="rule-icon">${ico(RULE_ICON[spec.key])}</span>
         <span class="rule-txt"><small>${RULE_SHORT[spec.key]}</small><b>${esc(val)}</b><small>${sub}</small></span></div>`;

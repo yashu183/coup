@@ -94,6 +94,8 @@ export interface Game {
   /** Per-player stats. Secret (they reveal bluffs), so only sent to clients once the game is over. */
   stats: Record<string, PlayerStats>;
   outOrder: string[];               // player ids in the order they were eliminated
+  /** Off: a targeted action (Assassinate, Steal) is answered only by its target, and a block of it only by the actor. */
+  openChallenges?: boolean;
   rng: () => number;
 }
 
@@ -179,12 +181,13 @@ export function minCopiesFor(players: number): number {
 export interface GameOptions {
   copies?: number;          // copies of each character in the deck (MIN_COPIES–MAX_COPIES)
   twoPlayerRule?: boolean;  // 2-player games: the starting player begins with 1 coin
+  openChallenges?: boolean; // anyone may challenge (standard). Off: only the players a targeted action involves
 }
 
 export function createGame(
   seats: { id: string; name: string }[],
   rng: () => number = Math.random,
-  { copies = DEFAULT_COPIES, twoPlayerRule = true }: GameOptions = {},
+  { copies = DEFAULT_COPIES, twoPlayerRule = true, openChallenges = true }: GameOptions = {},
 ): Game {
   if (seats.length < 2 || seats.length > MAX_PLAYERS) fail(`Coup needs 2–${MAX_PLAYERS} players`);
   if (!Number.isInteger(copies) || copies < MIN_COPIES || copies > MAX_COPIES) {
@@ -201,7 +204,7 @@ export function createGame(
   }));
   // Official 2-player rule: the starting player begins with 1 coin.
   if (twoPlayerRule && players.length === 2) players[0].coins = 1;
-  const g: Game = { players, deck, turn: 0, phase: { kind: 'action' }, log: [], events: [], eventSeq: 0, copies, stats: {}, outOrder: [], rng };
+  const g: Game = { players, deck, turn: 0, phase: { kind: 'action' }, log: [], events: [], eventSeq: 0, copies, stats: {}, outOrder: [], rng, openChallenges };
   for (const p of players) st(g, p.id);
   log(g, `Game started. ${players[0].name} goes first.`);
   emit(g, { type: 'start', order: players.map(p => p.id) });
@@ -235,8 +238,10 @@ export function takeAction(g: Game, playerId: string, type: ActionType, targetId
   log(g, `${actor.name} ${spec.role ? `claims ${ROLE_LABEL[spec.role]} and ` : ''}uses ${ACTION_LABEL[type]}${targetId ? ` on ${nameOf(g, targetId)}` : ''}.`);
 
   // Who can react to this action?
+  // With open challenges off, bystanders sit out a targeted action: only the target answers it.
   const waiting = aliveOthers(g, actor.id)
     .filter(p => !!spec.role || canBlock(g, p.id))
+    .filter(p => g.openChallenges !== false || !targetId || p.id === targetId)
     .map(p => p.id);
 
   if (waiting.length === 0) return runStep(g, { t: 'resolve' });
@@ -282,7 +287,10 @@ export function respond(g: Game, playerId: string, r: Response): void {
     if (!ACTIONS[pa.type].blockers!.includes(r.role)) fail(`${ROLE_LABEL[r.role]} cannot block that`);
     log(g, `${nameOf(g, playerId)} claims ${ROLE_LABEL[r.role]} to block.`);
     emit(g, { type: 'block', by: playerId, role: r.role });
-    const waiting = g.players.filter(p => p.id !== playerId && isAlive(p)).map(p => p.id);
+    // With open challenges off, only the actor can challenge a block of a targeted action.
+    const waiting = g.players.filter(p => p.id !== playerId && isAlive(p))
+      .filter(p => g.openChallenges !== false || !pa.target || p.id === pa.actor)
+      .map(p => p.id);
     g.phase = {
       kind: 'respond', window: 'block', waiting,
       allowChallenge: true, allowBlock: false, block: { by: playerId, role: r.role },

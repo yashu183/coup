@@ -24,6 +24,7 @@ const cleanAvatar = (a: unknown) => {
 export interface RoomSettings {
   copies: number;          // copies of each character in the deck
   twoPlayerRule: boolean;  // 2-player games: the starting player begins with 1 coin
+  openChallenges: boolean; // anyone may challenge a targeted action. Off: only the target (and the actor, against a block)
   responseSec: number;     // time to challenge / block / allow (0 = no limit)
   turnSec: number;         // time to pick an action on your turn (0 = no limit)
   choiceSec: number;       // time to pick a card to lose or cards to keep (0 = no limit)
@@ -40,7 +41,7 @@ export const SETTING_CHOICES = {
 } as const;
 
 export const DEFAULT_SETTINGS: RoomSettings = {
-  copies: 4, twoPlayerRule: true, responseSec: 20, turnSec: 0, choiceSec: 0, maxPlayers: 6,
+  copies: 4, twoPlayerRule: true, openChallenges: false, responseSec: 20, turnSec: 0, choiceSec: 0, maxPlayers: 6,
 };
 
 /** Merge a (possibly untrusted) partial settings object onto `base`, rejecting bad values. */
@@ -55,6 +56,7 @@ export function applySettings(base: RoomSettings, patch: unknown): RoomSettings 
     next[key] = v;
   }
   if (p.twoPlayerRule !== undefined) next.twoPlayerRule = !!p.twoPlayerRule;
+  if (p.openChallenges !== undefined) next.openChallenges = !!p.openChallenges;
   return next;
 }
 
@@ -101,6 +103,7 @@ function describeChanges(a: RoomSettings, b: RoomSettings): string[] {
   const out: string[] = [];
   if (a.copies !== b.copies) out.push(`copies of each character to ${b.copies} (${b.copies * 5} cards)`);
   if (a.twoPlayerRule !== b.twoPlayerRule) out.push(`the 2-player rule to ${b.twoPlayerRule ? 'on' : 'off'} (from next game)`);
+  if (a.openChallenges !== b.openChallenges) out.push(`challenges on targeted actions to ${b.openChallenges ? 'anyone' : 'the target only'}`);
   if (a.responseSec !== b.responseSec) out.push(`the reaction window to ${secText(b.responseSec)}`);
   if (a.turnSec !== b.turnSec) out.push(`the turn time limit to ${secText(b.turnSec)}`);
   if (a.choiceSec !== b.choiceSec) out.push(`the card choice limit to ${secText(b.choiceSec)}`);
@@ -191,6 +194,7 @@ export class RoomManager {
     if (g && next.copies !== prev.copies) changeCopies(g, next.copies); // may throw: settings stay unchanged
     room.settings = next;
     room.lastActivity = Date.now();
+    if (g) g.openChallenges = next.openChallenges; // takes effect from the next action
     if (g) {
       const host = room.members.find(m => m.id === memberId)?.name ?? 'Host';
       for (const line of describeChanges(prev, next)) note(g, `${host} changed ${line}.`);
@@ -291,8 +295,8 @@ export class RoomManager {
     const need = minCopiesFor(seats.length);
     const grown = room.settings.copies < need;
     if (grown) room.settings = { ...room.settings, copies: need };
-    const { copies, twoPlayerRule } = room.settings;
-    room.game = createGame(seats.map(m => ({ id: m.id, name: m.name })), Math.random, { copies, twoPlayerRule });
+    const { copies, twoPlayerRule, openChallenges } = room.settings;
+    room.game = createGame(seats.map(m => ({ id: m.id, name: m.name })), Math.random, { copies, twoPlayerRule, openChallenges });
     if (grown) note(room.game, `Deck grown to ${need} of each character (${need * 5} cards) for ${seats.length} players.`);
     room.animSeq = 0;
     this.afterMove(room);
