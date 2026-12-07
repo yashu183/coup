@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   Game, Role, createGame, takeAction, respond, chooseLoss, chooseExchange, passAll, viewFor,
-  getPlayer, influence, GameError, changeCopies, minCopiesFor,
+  getPlayer, influence, GameError, changeCopies, minCopiesFor, removePlayer, currentPlayer,
 } from '../src/engine';
 
 /** Seeded RNG so games are reproducible. */
@@ -424,5 +424,66 @@ describe('open challenges off (target-only house rule)', () => {
     respond(g, 'p2', { type: 'block', role: 'duke' });
     expect(g.phase).toMatchObject({ window: 'block' });
     expect((g.phase as any).waiting.sort()).toEqual(['p0', 'p1']);
+  });
+});
+
+describe('host removes a player mid-game', () => {
+  it('removing the player whose turn it is moves the turn on', () => {
+    const g = setup([['duke', 'duke'], ['captain', 'captain'], ['contessa', 'contessa']]);
+    removePlayer(g, 'p0');
+    expect(influence(getPlayer(g, 'p0'))).toBe(0);
+    expect(currentPlayer(g).id).toBe('p1');
+    expect(g.phase.kind).toBe('action');
+  });
+
+  it('a removed claimant voids their action', () => {
+    const g = setup([['duke', 'duke'], ['captain', 'captain'], ['contessa', 'contessa']]);
+    takeAction(g, 'p0', 'tax');
+    removePlayer(g, 'p0');
+    expect(coins(g, 'p0')).toBe(2);
+    expect(currentPlayer(g).id).toBe('p1');
+  });
+
+  it('the last undecided player being removed lets the action resolve', () => {
+    const g = setup([['duke', 'duke'], ['captain', 'captain'], ['contessa', 'contessa']]);
+    takeAction(g, 'p0', 'tax');
+    respond(g, 'p1', { type: 'pass' });
+    removePlayer(g, 'p2');
+    expect(coins(g, 'p0')).toBe(5);
+    expect(currentPlayer(g).id).toBe('p1');
+  });
+
+  it('a removed blocker voids the block, so the action goes through', () => {
+    const g = setup([['captain', 'duke'], ['captain', 'ambassador'], ['contessa', 'contessa']], [2, 2, 2]);
+    takeAction(g, 'p0', 'foreign_aid');
+    respond(g, 'p2', { type: 'block', role: 'duke' });
+    removePlayer(g, 'p2');
+    expect(coins(g, 'p0')).toBe(4);
+  });
+
+  it('a removed player who must lose a card no longer holds up the game', () => {
+    const g = setup([['assassin', 'duke'], ['captain', 'captain'], ['contessa', 'contessa']], [3, 2, 2]);
+    takeAction(g, 'p0', 'assassinate', 'p1');
+    passRest(g);
+    expect(g.phase).toMatchObject({ kind: 'lose', player: 'p1' });
+    removePlayer(g, 'p1');
+    expect(currentPlayer(g).id).toBe('p2');
+    expect(g.phase.kind).toBe('action');
+  });
+
+  it('a removed exchanger returns the drawn cards', () => {
+    const g = setup([['ambassador', 'duke'], ['captain', 'captain'], ['contessa', 'contessa']]);
+    const before = g.deck.length;
+    takeAction(g, 'p0', 'exchange');
+    passRest(g);
+    removePlayer(g, 'p0');
+    expect(g.deck.length).toBe(before);
+    expect(currentPlayer(g).id).toBe('p1');
+  });
+
+  it('removing down to one player ends the game', () => {
+    const g = setup([['duke', 'duke'], ['captain', 'captain']]);
+    removePlayer(g, 'p1');
+    expect(g.phase).toEqual({ kind: 'over', winner: 'p0' });
   });
 });

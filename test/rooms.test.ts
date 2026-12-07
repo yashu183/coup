@@ -293,3 +293,38 @@ describe('ending a game early', () => {
     expect(room.game!.players).toHaveLength(2);
   });
 });
+
+describe('host removes a player', () => {
+  const mgr = () => new RoomManager(() => {}, GRACE);
+
+  it('removes them from the lobby and refuses a rejoin with their seat', () => {
+    const m = mgr();
+    const { room, member: host } = m.create('Host');
+    const { member: guest } = m.join(room.code, 'Guest');
+    expect(m.kick(room, host.id, guest.id)).toBe('Guest');
+    expect(room.members.map(x => x.id)).toEqual([host.id]);
+    expect(() => m.join(room.code, 'Guest', guest.token)).toThrow(/removed/);
+  });
+
+  it('only the host can remove, and not themselves', () => {
+    const m = mgr();
+    const { room, member: host } = m.create('Host');
+    const { member: guest } = m.join(room.code, 'Guest');
+    expect(() => m.kick(room, guest.id, host.id)).toThrow(/Only the host/);
+    expect(() => m.kick(room, host.id, host.id)).toThrow(/yourself/);
+  });
+
+  it('mid-game the removed player forfeits and the game carries on', () => {
+    const m = mgr();
+    const { room, member: host } = m.create('Host');
+    const { member: a } = m.join(room.code, 'A');
+    const { member: b } = m.join(room.code, 'B');
+    m.start(room, host.id);
+    m.kick(room, host.id, a.id);
+    const g = room.game!;
+    expect(g.players.find(p => p.id === a.id)!.cards.every(c => c.revealed)).toBe(true);
+    expect(g.phase.kind).not.toBe('over');
+    m.kick(room, host.id, b.id);
+    expect(g.phase).toEqual({ kind: 'over', winner: host.id });
+  });
+});

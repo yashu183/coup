@@ -125,6 +125,22 @@ io.on('connection', socket => {
     manager.move(room, memberId, m);
   }));
 
+  // Host removes a player: their tabs are told, unbound from the room, and can't rejoin with that seat.
+  socket.on('kick', (p: { id?: string }, ack?: Ack) => guard(socket, ack, () => {
+    const { room, memberId } = current(socket);
+    const target = String(p?.id ?? '');
+    const name = manager.kick(room, memberId, target);
+    for (const sid of [...(io.sockets.adapter.rooms.get(seatChannel(target)) ?? [])]) {
+      const ks = io.sockets.sockets.get(sid);
+      sessions.delete(sid);
+      ks?.leave(room.code); ks?.leave(seatChannel(target));
+      ks?.emit('kicked', { code: room.code });
+    }
+    io.to(room.code).except(seatChannel(memberId)).emit('notice', `${name} was removed by the host`);
+    broadcast(room);
+    return { name };
+  }));
+
   socket.on('leave', (_p: unknown, ack?: Ack) => guard(socket, ack, () => leave(socket, true)));
   socket.on('disconnect', () => leave(socket));
 });

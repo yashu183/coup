@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  Game, GameError, GameEvent, createGame, changeCopies, note, takeAction, respond, chooseLoss, chooseExchange, autoMove, viewFor,
+  Game, GameError, GameEvent, createGame, changeCopies, note, removePlayer, takeAction, respond, chooseLoss, chooseExchange, autoMove, viewFor,
   ActionType, Response, MAX_PLAYERS, minCopiesFor } from './engine.js';
 
 export interface Member {
@@ -75,6 +75,8 @@ export interface Room {
   animSeq: number;
   /** Lobby members who dropped and are waiting out the grace period, keyed by member id. */
   leaveTimers: Map<string, NodeJS.Timeout>;
+  /** Seat tokens of players the host removed: they can't rejoin with them. */
+  kicked: Set<string>;
   /** Games won in this room, by member id. */
   wins: Record<string, number>;
   /** The finished game already counted in `wins`. */
@@ -136,7 +138,7 @@ export class RoomManager {
     const member = this.newMember(name, avatar);
     const room: Room = {
       code: this.newCode(), hostId: member.id, settings: s, members: [member],
-      leaveTimers: new Map(), wins: {}, animSeq: 0, lastActivity: Date.now(),
+      leaveTimers: new Map(), kicked: new Set(), wins: {}, animSeq: 0, lastActivity: Date.now(),
     };
     this.rooms.set(room.code, room);
     return { room, member };
@@ -145,6 +147,7 @@ export class RoomManager {
   join(code: string, name: string, token?: string, avatar?: unknown): { room: Room; member: Member } {
     const room = this.rooms.get(code.toUpperCase().trim());
     if (!room) throw new GameError('Room not found');
+    if (token && room.kicked.has(token)) throw new GameError('The host removed you from this room');
     const existing = token ? room.members.find(m => m.token === token) : undefined;
     if (existing) {
       existing.connected = true;
@@ -303,6 +306,27 @@ export class RoomManager {
   }
 
   /** Apply a game move from a member, then re-arm timers and broadcast. */
+  /**
+   * Host removes a player. Mid-game they forfeit (cards revealed) and play carries on.
+   * Returns the player's name. The caller disconnects their sockets and broadcasts.
+   */
+  kick(room: Room, hostId: string, targetId: string): string {
+    if (room.hostId !== hostId) throw new GameError('Only the host can remove players');
+    if (targetId === hostId) throw new GameError('You cannot remove yourself');
+    const m = room.members.find(x => x.id === targetId);
+    if (!m) throw new GameError('That player has already left');
+    const g = room.game;
+    if (g && this.running(room) && g.players.some(p => p.id === targetId)) {
+      removePlayer(g, targetId);
+      this.afterMove(room, false);
+    }
+    room.kicked.add(m.token);
+    this.cancelLeave(room, targetId);
+    this.remove(room, targetId);
+    room.lastActivity = Date.now();
+    return m.name;
+  }
+
   move(room: Room, memberId: string, msg: GameMove) {
     const g = room.game;
     if (!g) throw new GameError('No game running');
@@ -316,7 +340,7 @@ export class RoomManager {
     this.afterMove(room);
   }
 
-  private afterMove(room: Room) {
+  private afterMove(room: Room, notify = true) {
     room.lastActivity = Date.now();
     const g = room.game;
     if (g?.phase.kind === 'over' && room.scored !== g) {
@@ -325,7 +349,7 @@ export class RoomManager {
     }
     const anim = this.takeAnimMs(room);
     this.armTimer(room, anim);
-    this.onChange(room);
+    if (notify) this.onChange(room);
   }
 
   /** Animation time for events produced since the last move. */

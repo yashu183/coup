@@ -170,7 +170,6 @@ svg.mini { width: 16px; height: 16px; vertical-align: -3px; }
 .ticker { min-height: 38px; background: linear-gradient(90deg, rgba(var(--accent-rgb),.12), transparent); border-left: 3px solid var(--accent);
   border-radius: 8px; padding: 9px 12px; font-size: 14px; overflow: hidden; }
 .ticker:empty { visibility: hidden; }
-.ticker span { display: block; animation: slide-in .35s ease-out; }
 @keyframes slide-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* Players */
@@ -902,7 +901,7 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color:
 /* Theme switch */
 .theme-toggle { display: inline-flex; align-items: center; justify-content: center; }
 .theme-toggle .i { width: 18px; height: 18px; }
-.home-tools { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 20; }
+.home-tools { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 20; }
 body.in-game .home-tools { display: none; }
 
 /* Light theme: a few surfaces that were dark-only */
@@ -1282,8 +1281,31 @@ dialog table { width: 100%; }
 dialog th { padding-right: 14px; }
 @media (max-width: 480px) { dialog { padding: 18px 16px; } dialog table { font-size: 13px; } }
 
-/* Ticker: a soft rounded strip, no accent bar on the left */
-.ticker, :root[data-theme="light"] .ticker { border-left: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; }
+/* Ticker: the latest event as a tappable pill. A live dot, names highlighted, an arrow to the full log. */
+button.ticker, :root[data-theme="light"] button.ticker { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; margin: 0;
+  padding: 8px 12px 8px 14px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb),.28); color: var(--text);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb),.16), var(--surface) 55%); box-shadow: none;
+  font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; transform: none; }
+button.ticker:hover { border-color: rgba(var(--accent-rgb),.55); transform: none; }
+button.ticker:empty { visibility: hidden; }
+.tk-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-hi); animation: tk-pulse 2s ease-out infinite; }
+@keyframes tk-pulse { 0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb),.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb),0); } }
+.tk-text { flex: 1; min-width: 0; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  animation: slide-in .35s ease-out; }
+.tk-text b { color: var(--accent-hi); font-weight: 700; }
+button.ticker .tk-more { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(var(--accent-rgb),.14); }
+.tk-more .i { width: 14px; height: 14px; color: var(--accent-hi); }
+@media (max-width: 899px) { button.ticker { min-height: 38px; padding: 6px 8px 6px 12px; font-size: 13px; } }
+
+/* My avatar next to the room code in the game top bar */
+.room-id { display: inline-flex; align-items: center; gap: 8px; }
+.top-me { display: inline-flex; align-items: center; margin-left: 4px; }
+.top-me .av { width: 34px; height: 34px; box-shadow: 0 0 0 2px var(--bg, #000), 0 0 0 3px rgba(var(--accent-rgb),.6); }
+.topbar-btns { align-items: center; }
+.top-logo { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+.top-word { font-weight: 300; letter-spacing: 5px; font-size: 17px; margin-right: -5px; }
+.top-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+@media (max-width: 340px) { .top-word, .top-sep { display: none; } }
 
 .name-tip { position: fixed; z-index: 100; left: 0; top: 0; max-width: min(320px, 90vw); padding: 6px 10px; border-radius: 8px; pointer-events: none;
   background: #fff; color: #000; font-size: 13px; font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,.4); opacity: 0; transform: translateY(4px);
@@ -1428,4 +1450,48 @@ body.on-the-edge::after { content: ''; position: fixed; inset: 0; pointer-events
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .coup-cine.slam .cc-stamp, .coup-cine.slam .cc-sub { opacity: 1; transform: rotate(-6deg); }
   #me .card.face.tilting { transform: none; }
+}
+
+/* Room code in the game top bar */
+#gameCode { color: var(--accent-hi); letter-spacing: 1px; }
+
+/* Removing players (host only): an × on lobby seats, and a Players list in the in-game settings */
+.seat-kick { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; background: transparent; border: 1px solid transparent; color: var(--muted); box-shadow: none; opacity: .55; }
+.seat-kick .i { width: 14px; height: 14px; }
+.seat-kick:hover, .seat-kick:focus-visible { opacity: 1; color: var(--danger); border-color: rgba(229,83,75,.5); background: rgba(229,83,75,.1); transform: none; }
+.kick-section { margin-top: 16px; }
+.kick-head { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.kick-list { display: flex; flex-direction: column; gap: 6px; }
+.kick-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 12px; background: var(--surface2); }
+.kick-row .av.tiny { width: 26px; height: 26px; vertical-align: 0; }
+.kick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.kick-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); }
+.kick-btn .i { width: 14px; height: 14px; }
+.kick-ico { color: var(--danger); }
+.kick-ico .i { width: 40px; height: 40px; }
+
+/* Light theme table: a brighter felt, a lighter wooden rim, and translucent green panels instead of near-black ones */
+:root[data-theme="light"] .felt {
+  background: radial-gradient(ellipse at 50% 42%, #3aa978 0%, #2b8a60 50%, #1f6a4a 100%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.12), inset 0 0 60px rgba(0,40,20,.35), 0 0 0 7px #8a5a34, 0 0 0 9px #b07a48, 0 18px 40px rgba(0,0,0,.18);
+  --surface: rgba(8,48,32,.55); --surface2: rgba(8,48,32,.4); --line: rgba(255,255,255,.2); }
+:root[data-theme="light"] .felt::before { border-color: rgba(255,255,255,.28); }
+
+/* Wide screens show the log beside the table: the ticker is just a headline there, no arrow */
+@media (min-width: 900px) {
+  button.ticker { cursor: default; }
+  button.ticker:hover { border-color: rgba(var(--accent-rgb),.28); }
+  button.ticker .tk-more { display: none; }
+}
+
+/* Top bar: logo + room on the left, buttons, then my avatar on the far right */
+.topbar .room-id { margin-right: auto; }
+/* Phones: logo + room code with my avatar on the first row, the buttons as an even toolbar below */
+@media (max-width: 600px) {
+  .topbar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "id me" "btns btns"; row-gap: 10px; align-items: center; }
+  .topbar .room-id { grid-area: id; }
+  .topbar .top-me { grid-area: me; margin: 0; }
+  .topbar .topbar-btns { grid-area: btns; display: flex; gap: 6px; width: 100%; }
+  .topbar .topbar-btns > button:not(.hidden) { flex: 1 1 0; min-width: 0; justify-content: center; }
 }

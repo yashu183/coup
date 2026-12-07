@@ -458,8 +458,43 @@
   $('settingsBtn').onclick = () => {
     $('settingsSlot').append($('settings'));
     syncSettings(state.room.settings, state.room.hostId === state.you, !!state.game);
+    renderKickList();
     $('settingsDialog').showModal();
   };
+
+  // ---------- removing players (host only) ----------
+  /** Host's list of other players in the in-game settings dialog, each with a Remove button. */
+  function renderKickList() {
+    const { room, you, game } = state;
+    const isHost = room.hostId === you;
+    const others = room.members.filter(m => m.id !== you);
+    $('kickSection').classList.toggle('hidden', !isHost || !others.length);
+    if (!isHost) return;
+    const out = id => game && game.players.find(p => p.id === id)?.alive === false;
+    $('kickList').innerHTML = others.map(m => `<div class="kick-row">
+      ${avatarHtml(m.avatar, 'tiny')}<span class="kick-name">${esc(m.name)}${out(m.id) ? ' <small class="muted">· out</small>' : ''}${m.connected ? '' : ' <small class="off">offline</small>'}</span>
+      <button type="button" class="ghost small kick-btn" data-kick="${m.id}">${ico('x')}<span>Remove</span></button></div>`).join('');
+    $('kickList').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => askKick(b.dataset.kick));
+  }
+  let kickTarget = null;
+  function askKick(id) {
+    const m = state.room.members.find(x => x.id === id);
+    if (!m) return;
+    kickTarget = id;
+    const seated = state.game && state.game.phase.kind !== 'over' && state.game.players.some(p => p.id === id && p.alive);
+    $('kickTitle').textContent = `Remove ${m.name}?`;
+    $('kickText').textContent = seated
+      ? 'They are out of this game right away: their cards are turned face up and play carries on.'
+      : 'They leave the room and can\'t rejoin with this seat.';
+    $('kickDialog').returnValue = '';
+    $('kickDialog').showModal();
+  }
+  $('kickDialog').addEventListener('close', async () => {
+    if ($('kickDialog').returnValue !== 'kick' || !kickTarget) return;
+    const res = await emit('kick', { id: kickTarget });
+    kickTarget = null;
+    if (res?.ok) toast(`${res.name} was removed`);
+  });
   $('settingsDialog').addEventListener('close', () => $('settingsHome').append($('settings')));
 
   // ---------- connection ----------
@@ -477,6 +512,13 @@
     }
   });
   socket.on('disconnect', () => toast('Connection lost — reconnecting…', true));
+  socket.on('kicked', () => {
+    if (session) forgetSeat(session.token);
+    save(null); state = null;
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    render();
+    toast('The host removed you from the room', true);
+  });
   // Each state carries the game's recent events. New ones are played as animations
   // first; the state itself is only rendered once they finish (so reveals land on cue).
   let lastSeq = 0;
@@ -626,6 +668,8 @@
     if (open) { unread = 0; updateBadge(); }
   };
   $('logBtn').onclick = () => setLogOpen(true);
+  // The ticker opens the log drawer only where the log isn't already shown beside the table.
+  $('ticker').onclick = () => { if (matchMedia('(max-width: 899px)').matches) setLogOpen(true); };
   $('logClose').onclick = () => setLogOpen(false);
   $('logScrim').onclick = () => setLogOpen(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') setLogOpen(false); });
@@ -1167,6 +1211,7 @@
       const isNew = !seenSeats.has(m.id); seenSeats.add(m.id);
       return `<div class="seat ${m.connected ? '' : 'offline'} ${m.id === you ? 'mine' : ''} ${isNew ? 'new' : ''}" data-id="${m.id}">
         ${m.id === room.hostId ? `<span class="crown" title="Host">${ico('crown')}</span>` : ''}
+        ${room.hostId === you && m.id !== you ? `<button type="button" class="seat-kick" data-kick="${m.id}" aria-label="Remove ${esc(m.name)}" title="Remove from the room">${ico('x')}</button>` : ''}
         ${avatarHtml(m.avatar, 'big')}
         <span class="seat-name">${esc(m.name)}${m.id === you ? ' <small>(you)</small>' : ''}</span>
         <span class="seat-meta">${m.wins ? `<span class="wins" title="Games won in this room">${ico('trophy')} ${m.wins}</span>` : ''}${m.connected ? '' : '<span class="off">offline</span>'}</span>
@@ -1179,6 +1224,7 @@
     }
     $('seats').innerHTML = seats.join('');
     $('seats').querySelectorAll('[data-invite]').forEach(b => b.onclick = () => $('copyBtn').click());
+    $('seats').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => askKick(b.dataset.kick));
     $('seatCount').textContent = room.members.length >= size ? `Table full · ${size}/${size}` : `${room.members.length}/${size} seated`;
     $('seats').dataset.size = size;
 
@@ -1446,6 +1492,9 @@
     const member = id => room.members.find(m => m.id === id);
 
     $('gameCode').textContent = room.code;
+    const meAv = avatarOf(you);
+    if ($('gameMe').dataset.av !== String(meAv)) { $('gameMe').dataset.av = meAv; $('gameMe').innerHTML = avatarHtml(meAv, 'small'); }
+    $('gameMe').title = me ? `You are ${me.name}` : '';
     $('deckCount').textContent = g.deckCount;
     $('copiesInfo').textContent = `${room.settings.copies} of each`;
 
@@ -1559,7 +1608,7 @@
     renderLog(g.log);
     renderTimer();
     renderStage(g, you);
-    if ($('settingsDialog').open) syncSettings(room.settings, room.hostId === you, true);
+    if ($('settingsDialog').open) { syncSettings(room.settings, room.hostId === you, true); renderKickList(); }
   }
 
   /** While someone else picks a card to lose, show their face-down cards shuffling in the center. */
@@ -1583,7 +1632,13 @@
     const prevLen = Number(seenLogKey.split('|')[0]) || 0;
     const fresh = seenLogKey ? Math.max(0, Math.min(log.length - prevLen, log.length)) || 1 : 0;
     seenLogKey = key;
-    $('ticker').innerHTML = log.length ? `<span>${esc(log[log.length - 1])}</span>` : '';
+    // Latest event: names stand out, tap to open the full log.
+    const names = (state?.game?.players || []).map(p => p.name).sort((a, b) => b.length - a.length);
+    const hiName = t => names.reduce((s, n) => s.split(esc(n)).join(`\u0000${esc(n)}\u0001`), esc(t))
+      .replace(/\u0000/g, '<b>').replace(/\u0001/g, '</b>');
+    const last = log[log.length - 1];
+    const tk = last ? `<span class="tk-dot"></span><span class="tk-text">${hiName(last)}</span><span class="tk-more">${ico('arrow-right')}</span>` : '';
+    if ($('ticker').dataset.last !== last) { $('ticker').dataset.last = last ?? ''; $('ticker').innerHTML = tk; }
     $('log').innerHTML = log.map((l, i) => `<li class="${i >= log.length - fresh ? 'fresh' : ''}">${esc(l)}</li>`).reverse().join('');
     const drawerClosed = !$('logPanel').classList.contains('open') && matchMedia('(max-width: 899px)').matches;
     if (drawerClosed && fresh) { unread += fresh; updateBadge(); }

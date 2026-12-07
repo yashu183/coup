@@ -273,7 +273,7 @@
     <!-- Game -->
     <section id="game" class="screen hidden">
       <header class="topbar">
-          <span>Room <strong id="gameCode"></strong></span>
+          <span class="room-id"><img class="top-logo" src="favicon.svg" alt="" width="30" height="30"><span class="top-word">COUP</span><span class="top-sep"></span><span>Room <strong id="gameCode"></strong></span></span>
           <span class="topbar-btns">
             <button id="settingsBtn" class="ghost small icon-only-small" aria-label="Game settings" title="Game settings">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -284,10 +284,11 @@
             <button id="helpBtn" class="ghost small">Rules</button>
             <button id="endBtn" class="ghost small end-btn hidden" aria-label="End game" title="End the game for everyone"><svg class="i"><use href="#i-flag"/></svg><span class="end-txt">End game</span></button>
           </span>
+          <span id="gameMe" class="top-me"></span>
         </header>
       <div class="game-main">
 
-        <div id="ticker" class="ticker" aria-live="polite"></div>
+        <button type="button" id="ticker" class="ticker" aria-live="polite" title="Open the game log"></button>
 
         <div class="felt">
         <div id="opponents" class="opponents"></div>
@@ -327,6 +328,10 @@
   <dialog id="settingsDialog" class="settings-dialog">
     <div class="dlg-head"><h3>Game settings</h3><span id="settingsDlgNote" class="muted small-note"></span></div>
     <div id="settingsSlot"></div>
+    <div id="kickSection" class="kick-section hidden">
+      <div class="kick-head">Players</div>
+      <div id="kickList" class="kick-list"></div>
+    </div>
     <form method="dialog"><button class="primary">Done</button></form>
   </dialog>
 
@@ -337,6 +342,16 @@
     <form method="dialog" class="confirm-btns">
       <button value="cancel">Keep playing</button>
       <button value="end" class="danger">End game</button>
+    </form>
+  </dialog>
+
+  <dialog id="kickDialog" class="confirm-dialog">
+    <div class="confirm-ico kick-ico"><svg class="i"><use href="#i-x"/></svg></div>
+    <h3 id="kickTitle">Remove this player?</h3>
+    <p class="muted" id="kickText"></p>
+    <form method="dialog" class="confirm-btns">
+      <button value="cancel">Cancel</button>
+      <button value="kick" class="danger">Remove</button>
     </form>
   </dialog>
 

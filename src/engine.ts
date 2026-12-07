@@ -408,6 +408,42 @@ export function chooseExchange(g: Game, playerId: string, keep: number[]): void 
 
 // ---------- mid-game changes ----------
 
+/**
+ * Take a player out of a running game (the host removed them): their face-down cards are
+ * revealed, and anything the game was waiting on them for is settled so play carries on.
+ */
+export function removePlayer(g: Game, playerId: string): void {
+  const p = getPlayer(g, playerId);
+  if (g.phase.kind === 'over' || !isAlive(p)) return;
+  log(g, `${p.name} was removed by the host.`);
+  for (const c of p.cards) if (!c.revealed) revealCard(g, p, c);
+  if (checkWinner(g)) return;
+  const ph = g.phase, pa = g.pending;
+  switch (ph.kind) {
+    case 'action':
+      if (currentPlayer(g).id === playerId) runStep(g, { t: 'endTurn' });
+      return;
+    case 'lose':
+      if (ph.player === playerId) runStep(g, ph.next);
+      return;
+    case 'exchange':
+      if (ph.player === playerId) {
+        g.deck.push(...ph.options.slice(ph.keep)); // the two drawn cards go back
+        shuffle(g.deck, g.rng);
+        runStep(g, { t: 'endTurn' });
+      }
+      return;
+    case 'respond':
+      ph.waiting = ph.waiting.filter(id => id !== playerId);
+      if (pa?.actor === playerId) return runStep(g, { t: 'endTurn' });  // their claim is void
+      if (ph.window === 'block' && ph.block?.by === playerId) {         // their block is void
+        log(g, 'The block fails.');
+        return runStep(g, { t: 'resolve' });
+      }
+      if (ph.waiting.length === 0) allPassed(g);
+  }
+}
+
 /** Add a line to the game log (e.g. a settings change announced by the room). */
 export function note(g: Game, msg: string) { log(g, msg); }
 
